@@ -18,7 +18,17 @@ Web UI at `http://localhost:8000`, API docs at `/docs`.
 uv run pytest                                             # run tests (from the repo root)
 ```
 
-Tests live in `backend/tests/`. The API tests run against a mirror of `app.py`'s routes (`conftest.py`), not `app.py` itself, so route or model changes must be made in both. No linter or build step is configured.
+Tests live in `backend/tests/`. The API tests run against a mirror of `app.py`'s routes (`conftest.py`), not `app.py` itself, so route or model changes must be made in both.
+
+Front-end checks use Prettier and need Node.js:
+
+```bash
+npm ci                                # install, once
+./scripts/frontend-quality.sh         # check formatting and JS syntax
+./scripts/frontend-quality.sh --fix   # format, then check
+```
+
+No build step is configured, and there is no Python formatter or linter.
 
 The server must be started from `backend/`: imports are flat (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are resolved against the working directory.
 
