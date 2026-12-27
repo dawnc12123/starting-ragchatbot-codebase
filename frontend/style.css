@@ -245,6 +245,44 @@ header h1 {
     color: var(--text-secondary);
 }
 
+.sources-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+/* Each source is a card: the link itself, or plain text if it has no link */
+.sources-content div > a,
+.sources-content div:not(:has(a)) {
+    display: inline-block;
+    padding: 0.5rem 0.875rem;
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--primary-color);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.sources-content a::after {
+    content: "↗";
+    margin-left: 0.625rem;
+    color: #93c5fd;
+}
+
+.sources-content a:hover {
+    background: var(--surface-hover);
+    border-color: var(--primary-color);
+}
+
+.sources-content a:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
 /* Markdown formatting styles */
 .message-content h1,
 .message-content h2,
@@ -446,6 +484,7 @@ header h1 {
 }
 
 /* Sidebar Headers */
+.new-chat-button,
 .stats-header,
 .suggested-header {
     font-size: 0.875rem;
@@ -462,11 +501,22 @@ header h1 {
     letter-spacing: 0.5px;
 }
 
+/* Buttons don't inherit these the way the summary headers do */
+.new-chat-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    line-height: inherit;
+}
+
+.new-chat-button:focus-visible,
 .stats-header:focus,
 .suggested-header:focus {
     color: var(--primary-color);
 }
 
+.new-chat-button:hover,
 .stats-header:hover,
 .suggested-header:hover {
     color: var(--primary-color);

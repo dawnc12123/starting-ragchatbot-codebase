@@ -89,7 +89,8 @@ class CourseSearchTool(Tool):
         """Format search results with course and lesson context"""
         formatted = []
         sources = []  # Track sources for the UI
-        
+        seen = set()  # Course/lesson pairs already listed as sources
+
         for doc, meta in zip(results.documents, results.metadata):
             course_title = meta.get('course_title', 'unknown')
             lesson_num = meta.get('lesson_number')
@@ -100,18 +101,80 @@ class CourseSearchTool(Tool):
                 header += f" - Lesson {lesson_num}"
             header += "]"
             
-            # Track source for the UI
-            source = course_title
-            if lesson_num is not None:
-                source += f" - Lesson {lesson_num}"
-            sources.append(source)
-            
+            # Track source for the UI, once per course and lesson
+            if (course_title, lesson_num) not in seen:
+                seen.add((course_title, lesson_num))
+                text = course_title
+                url = None
+                if lesson_num is not None:
+                    text += f" - Lesson {lesson_num}"
+                    url = self.store.get_lesson_link(course_title, lesson_num)
+                sources.append({"text": text, "url": url})
+
             formatted.append(f"{header}\n{doc}")
         
         # Store sources for retrieval
         self.last_sources = sources
         
         return "\n\n".join(formatted)
+
+
+class CourseOutlineTool(Tool):
+    """Tool for retrieving a course's title, link and lesson list"""
+
+    def __init__(self, vector_store: VectorStore):
+        self.store = vector_store
+        self.last_sources = []  # Track sources from last lookup
+
+    def get_tool_definition(self) -> Dict[str, Any]:
+        """Return Anthropic tool definition for this tool"""
+        return {
+            "name": "get_course_outline",
+            "description": "Get a course's outline: course title, course link, and the number and title of every lesson",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "course_title": {
+                        "type": "string",
+                        "description": "Course title (partial matches work, e.g. 'MCP', 'Introduction')"
+                    }
+                },
+                "required": ["course_title"]
+            }
+        }
+
+    def execute(self, course_title: str) -> str:
+        """
+        Look up the outline of a course.
+
+        Args:
+            course_title: Full or partial course title
+
+        Returns:
+            Formatted outline or error message
+        """
+        outline = self.store.get_course_outline(course_title)
+        if not outline:
+            return f"No course found matching '{course_title}'"
+
+        title = outline["title"]
+        link = outline["course_link"]
+        lines = [f"Course title: {title}", f"Course link: {link or 'not available'}"]
+
+        lessons = sorted(outline["lessons"], key=lambda lesson: lesson["lesson_number"])
+        if lessons:
+            lines.append(f"Lessons ({len(lessons)}):")
+            lines.extend(
+                f"Lesson {lesson['lesson_number']}: {lesson['lesson_title']}"
+                for lesson in lessons
+            )
+        else:
+            lines.append("Lessons: none listed")
+
+        self.last_sources = [{"text": title, "url": link}]
+
+        return "\n".join(lines)
+
 
 class ToolManager:
     """Manages available tools for the AI"""

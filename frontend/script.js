@@ -3,6 +3,7 @@ const API_URL = '/api';
 
 // Global state
 let currentSessionId = null;
+let chatGeneration = 0; // bumped on each new chat so late replies can be discarded
 
 // DOM elements
 let chatMessages, chatInput, sendButton, totalCourses, courseTitles;
@@ -28,8 +29,9 @@ function setupEventListeners() {
     chatInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') sendMessage();
     });
-    
-    
+
+    document.getElementById('newChatButton').addEventListener('click', createNewSession);
+
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
         button.addEventListener('click', (e) => {
@@ -45,6 +47,8 @@ function setupEventListeners() {
 async function sendMessage() {
     const query = chatInput.value.trim();
     if (!query) return;
+
+    const generation = chatGeneration;
 
     // Disable input
     chatInput.value = '';
@@ -74,7 +78,13 @@ async function sendMessage() {
         if (!response.ok) throw new Error('Query failed');
 
         const data = await response.json();
-        
+
+        // A new chat was started while waiting: drop the reply and its session
+        if (generation !== chatGeneration) {
+            deleteSession(data.session_id);
+            return;
+        }
+
         // Update session ID if new
         if (!currentSessionId) {
             currentSessionId = data.session_id;
@@ -85,13 +95,17 @@ async function sendMessage() {
         addMessage(data.answer, 'assistant', data.sources);
 
     } catch (error) {
+        if (generation !== chatGeneration) return;
         // Replace loading message with error
         loadingMessage.remove();
         addMessage(`Error: ${error.message}`, 'assistant');
     } finally {
-        chatInput.disabled = false;
-        sendButton.disabled = false;
-        chatInput.focus();
+        // A stale request must not touch the new chat's input state
+        if (generation === chatGeneration) {
+            chatInput.disabled = false;
+            sendButton.disabled = false;
+            chatInput.focus();
+        }
     }
 }
 
@@ -125,16 +139,36 @@ function addMessage(content, type, sources = null, isWelcome = false) {
         html += `
             <details class="sources-collapsible">
                 <summary class="sources-header">Sources</summary>
-                <div class="sources-content">${sources.join(', ')}</div>
+                <div class="sources-content"></div>
             </details>
         `;
     }
-    
+
     messageDiv.innerHTML = html;
+
+    if (sources && sources.length > 0) {
+        messageDiv.querySelector('.sources-content').append(...sources.map(createSourceElement));
+    }
     chatMessages.appendChild(messageDiv);
     chatMessages.scrollTop = chatMessages.scrollHeight;
     
     return messageId;
+}
+
+// Build one source entry: a link if it has a web URL, otherwise plain text
+function createSourceElement({ text, url }) {
+    const item = document.createElement('div');
+    if (url && /^https?:\/\//i.test(url)) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = text;
+        item.appendChild(link);
+    } else {
+        item.textContent = text;
+    }
+    return item;
 }
 
 // Helper function to escape HTML for user messages
@@ -146,8 +180,22 @@ function escapeHtml(text) {
 
 // Removed removeMessage function - no longer needed since we handle loading differently
 
-async function createNewSession() {
-    currentSessionId = null;
+// Free the server-side history; best effort, so the UI never waits on it
+function deleteSession(sessionId) {
+    fetch(`${API_URL}/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' })
+        .catch(error => console.error('Error deleting session:', error));
+}
+
+function createNewSession() {
+    if (currentSessionId) deleteSession(currentSessionId);
+    currentSessionId = null; // the backend assigns a new ID on the next query
+    chatGeneration++;
+
+    chatInput.value = '';
+    chatInput.disabled = false;
+    sendButton.disabled = false;
+    chatInput.focus();
+
     chatMessages.innerHTML = '';
     addMessage('Welcome to the Course Materials Assistant! I can help you with questions about courses, lessons and specific content. What would you like to know?', 'assistant', null, true);
 }
