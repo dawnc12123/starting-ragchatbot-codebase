@@ -31,6 +31,7 @@ function setupEventListeners() {
     });
 
     document.getElementById('newChatButton').addEventListener('click', createNewSession);
+    document.getElementById('themeToggle').addEventListener('click', toggleTheme);
 
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
@@ -42,6 +43,26 @@ function setupEventListeners() {
     });
 }
 
+
+// Theme Functions
+let themeTransitionTimeout = null;
+
+// Dark is the default; light is selected with data-theme="light" on <html>
+function toggleTheme() {
+    const root = document.documentElement;
+    const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+
+    // Animate colors only for the duration of the switch
+    root.classList.add('theme-transition');
+    root.dataset.theme = theme;
+    clearTimeout(themeTransitionTimeout);
+    themeTransitionTimeout = setTimeout(() => root.classList.remove('theme-transition'), 300);
+
+    const label = `Switch to ${theme === 'light' ? 'dark' : 'light'} theme`;
+    const button = document.getElementById('themeToggle');
+    button.setAttribute('aria-label', label);
+    button.title = label;
+}
 
 // Chat Functions
 async function sendMessage() {
