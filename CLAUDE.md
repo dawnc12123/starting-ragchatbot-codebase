@@ -14,7 +14,11 @@ cd backend && uv run uvicorn app:app --reload --port 8000  # same, manually
 
 Web UI at `http://localhost:8000`, API docs at `/docs`.
 
-No test suite, linter or build step is configured.
+```bash
+uv run pytest                                             # run tests (from the repo root)
+```
+
+Tests live in `backend/tests/`. The API tests run against a mirror of `app.py`'s routes (`conftest.py`), not `app.py` itself, so route or model changes must be made in both. No linter or build step is configured.
 
 The server must be started from `backend/`: imports are flat (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are resolved against the working directory.
 
