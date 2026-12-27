@@ -14,7 +14,15 @@ cd backend && uv run uvicorn app:app --reload --port 8000  # same, manually
 
 Web UI at `http://localhost:8000`, API docs at `/docs`.
 
-No test suite, linter or build step is configured.
+Front-end checks use Prettier and need Node.js:
+
+```bash
+npm ci                                # install, once
+./scripts/frontend-quality.sh         # check formatting and JS syntax
+./scripts/frontend-quality.sh --fix   # format, then check
+```
+
+No test suite or build step is configured, and there is no Python formatter or linter.
 
 The server must be started from `backend/`: imports are flat (`from config import config`), and `../docs`, `../frontend` and `./chroma_db` are resolved against the working directory.
 
